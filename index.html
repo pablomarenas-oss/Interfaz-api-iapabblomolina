@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Messenger IA - Consumo de tokens</title>
+<style>
+  :root{
+    --blue:#2a62c9;
+    --blue-dark:#173f8a;
+    --sky:#e4eefb;
+    --white:#ffffff;
+    --ink:#1d2433;
+    --green:#3fae2a;
+    --muted:#6b7a90;
+    --line:#a9c1e6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:Tahoma,"Segoe UI",Verdana,sans-serif;
+    font-size:14px;color:var(--ink);
+    background:
+      radial-gradient(1200px 500px at 20% 0%, #ffffff 0%, transparent 60%),
+      linear-gradient(180deg,#bcd3f2 0%,#dce8f8 100%);
+    display:flex;align-items:center;justify-content:center;
+    padding:16px;min-height:100%;
+  }
+  button{font-family:inherit;font-size:13px;cursor:pointer;color:inherit}
+  button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px dotted var(--blue-dark);outline-offset:2px}
+
+  .window{
+    width:100%;max-width:1180px;height:min(780px,calc(100vh - 32px));
+    display:flex;flex-direction:column;
+    background:var(--sky);
+    border:1px solid var(--blue-dark);border-radius:9px 9px 4px 4px;
+    box-shadow:0 18px 50px rgba(23,63,138,.35);
+    overflow:hidden;
+  }
+  .window.shake{animation:shake .5s linear}
+  @keyframes shake{
+    0%,100%{transform:translate(0,0)}
+    10%{transform:translate(-9px,4px)}20%{transform:translate(8px,-5px)}
+    30%{transform:translate(-7px,-4px)}40%{transform:translate(9px,5px)}
+    50%{transform:translate(-8px,3px)}60%{transform:translate(6px,-6px)}
+    70%{transform:translate(-5px,5px)}80%{transform:translate(4px,-3px)}90%{transform:translate(-2px,2px)}
+  }
+
+  /* Title bar */
+  .titlebar{
+    display:flex;align-items:center;gap:8px;
+    padding:6px 6px 6px 10px;
+    background:linear-gradient(180deg,#5b9bf5 0%,#2a62c9 45%,#1e55b8 55%,#2f6fd6 100%);
+    color:var(--white);
+    border-bottom:1px solid var(--blue-dark);
+  }
+  .titlebar .logo{width:18px;height:18px;flex:none}
+  .titlebar h1{margin:0;font-size:13px;font-weight:bold;text-shadow:1px 1px 0 rgba(0,0,0,.35);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .winbtns{display:flex;gap:2px}
+  .winbtn{
+    width:22px;height:21px;border-radius:3px;border:1px solid var(--white);
+    background:linear-gradient(180deg,#6aa2f7,#2a62c9);color:var(--white);
+    display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px;line-height:1;padding:0;
+  }
+  .winbtn.close{background:linear-gradient(180deg,#f0937a,#c9401f)}
+
+  .menubar{
+    display:flex;gap:2px;padding:3px 6px;
+    background:linear-gradient(180deg,#f7faff,#e1ebf9);
+    border-bottom:1px solid var(--line);font-size:13px;
+  }
+  .menubar span{padding:2px 8px;border-radius:3px}
+  .menubar span:hover{background:var(--blue);color:var(--white)}
+
+  .body{flex:1;display:flex;min-height:0;gap:6px;padding:6px}
+
+  .panel{
+    background:var(--white);border:1px solid var(--line);border-radius:6px;
+    display:flex;flex-direction:column;min-height:0;
+  }
+
+  /* Contacts */
+  .contacts{width:240px;flex:none}
+  .me{
+    display:flex;gap:10px;align-items:center;padding:10px;
+    background:linear-gradient(180deg,#eaf2fd,#ffffff);
+    border-bottom:1px solid var(--line);border-radius:6px 6px 0 0;
+  }
+  .me-info{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .me-name{font-weight:bold;font-size:14px}
+  .me-status{font-size:12px;color:var(--muted)}
+  .me-pm{font-size:12px;color:var(--muted);font-style:italic;border:1px solid transparent;border-radius:3px;padding:1px 3px;margin-left:-3px;background:transparent;width:100%;font-family:inherit}
+  .me-pm:hover{border-color:var(--line)}
+  .search{padding:8px;border-bottom:1px solid var(--line)}
+  .search input{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:3px;font-family:inherit;font-size:13px}
+  .group{padding:6px 10px 4px;font-weight:bold;font-size:13px;color:var(--blue-dark);display:flex;align-items:center;gap:6px}
+  .group::before{content:"";border:5px solid transparent;border-top-color:var(--blue-dark);margin-top:5px}
+  .clist{list-style:none;margin:0;padding:0 4px 6px;overflow:auto;flex:1}
+  .citem{
+    display:flex;gap:8px;align-items:center;width:100%;text-align:left;
+    padding:6px;border:1px solid transparent;border-radius:3px;background:none;
+  }
+  .citem:hover{background:#eef4fd;border-color:#d3e2f7}
+  .citem[aria-current="true"]{background:linear-gradient(180deg,#dceafc,#c3d9f8);border-color:#8fb2e6}
+  .dot{width:16px;height:16px;flex:none;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#bff0a8,var(--green) 60%,#2a7a1c);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  .dot.away{background:radial-gradient(circle at 35% 30%,#ffe2a1,#e8a01c 60%,#a96c06)}
+  .dot.busy{background:radial-gradient(circle at 35% 30%,#ffb7a8,#d6402a 60%,#8f2010)}
+  .cmeta{min-width:0;display:flex;flex-direction:column}
+  .cname{font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cpm{font-size:12px;color:var(--muted);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ctok{margin-left:auto;font-size:11px;color:var(--muted);flex:none}
+  .newconv{margin:8px;}
+
+  .xpbtn{
+    padding:5px 14px;border:1px solid #003c74;border-radius:3px;
+    background:linear-gradient(180deg,#ffffff 0%,#ecebe6 85%,#d6d0c5 100%);
+    box-shadow:inset 0 -1px 0 rgba(0,0,0,.05);
+  }
+  .xpbtn:hover{box-shadow:inset 0 0 0 2px #f9c86a}
+  .xpbtn:active{background:linear-gradient(180deg,#e3e2db,#f2f1ec)}
+
+  /* Avatar frames */
+  .avatar{
+    flex:none;border-radius:8px;padding:3px;
+    background:linear-gradient(180deg,#c9f0b8,#5fc64a 50%,#3a9b28);
+    box-shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .avatar.away{background:linear-gradient(180deg,#ffe8b5,#f0b43c 50%,#c9870f)}
+  .avatar.busy{background:linear-gradient(180deg,#ffc8bb,#e0583f 50%,#a8301b)}
+  .avatar .pic{
+    width:100%;height:100%;border-radius:5px;border:1px solid rgba(255,255,255,.8);
+    display:flex;align-items:center;justify-content:center;
+    color:var(--white);font-weight:bold;text-shadow:0 1px 1px rgba(0,0,0,.3);
+  }
+  .av-sm{width:46px;height:46px}.av-sm .pic{font-size:16px}
+  .av-lg{width:112px;height:112px}.av-lg .pic{font-size:36px}
+
+  /* Conversation */
+  .convo{flex:1;min-width:0}
+  .to{
+    display:flex;align-items:center;gap:8px;padding:8px 10px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#f3f8ff,#ffffff);border-radius:6px 6px 0 0;
+    font-size:13px;min-width:0;
+  }
+  .to b{white-space:nowrap}
+  .to .email{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toolbar{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .tbtn{
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:4px 8px;border:1px solid transparent;border-radius:3px;background:none;font-size:12px;
+  }
+  .tbtn:hover{border-color:#8fb2e6;background:linear-gradient(180deg,#f5f9ff,#dceafc)}
+  .tbtn svg{width:22px;height:22px}
+
+  .history{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px;min-height:0}
+  .msg{display:flex;flex-direction:column;gap:2px}
+  .says{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+  .says b{color:var(--ink)}
+  .says .tk{margin-left:auto;font-size:11px;color:var(--muted);border:1px solid #d3e2f7;background:#f3f8ff;border-radius:8px;padding:0 6px;white-space:nowrap}
+  .text{padding-left:14px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;font-family:"Segoe UI",Tahoma,sans-serif}
+  .msg.me .text{color:#1d3f99}
+  .msg.bot .text{color:var(--ink)}
+  .sys{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;border-top:1px dashed var(--line);padding-top:6px}
+  .sys.nudge{color:#b3421f;font-weight:bold}
+
+  .compose{border-top:1px solid var(--line);display:flex;flex-direction:column}
+  .fmtbar{display:flex;align-items:center;gap:4px;padding:4px 8px;background:linear-gradient(180deg,#f7faff,#e9f1fc);border-bottom:1px solid #d3e2f7}
+  .fbtn{border:1px solid transparent;background:none;border-radius:3px;padding:2px 6px;font-size:12px;display:flex;align-items:center;gap:4px}
+  .fbtn:hover{border-color:#8fb2e6;background:var(--white)}
+  .fbtn svg{width:16px;height:16px}
+  .estimate{margin-left:auto;font-size:12px;color:var(--muted)}
+  .inputrow{display:flex;gap:8px;padding:8px}
+  .inputrow textarea{
+    flex:1;resize:none;height:64px;border:1px solid var(--line);border-radius:3px;
+    padding:6px 8px;font-family:"Segoe UI",Tahoma,sans-serif;font-size:14px;line-height:1.4;
+  }
+  .send{display:flex;flex-direction:column;gap:6px;width:84px}
+  .send .xpbtn{flex:1;font-weight:bold}
+  .statusbar{
+    padding:4px 10px;font-size:12px;color:var(--muted);
+    border-top:1px solid #d3e2f7;background:#f6f9fe;border-radius:0 0 6px 6px;
+    display:flex;align-items:center;gap:6px;min-height:24px
+  }
+  .typing .pen{display:inline-block;animation:pen 1s ease-in-out infinite}
+  @keyframes pen{50%{transform:translateX(3px) rotate(-8deg)}}
+
+  /* Stats */
+  .stats{width:270px;flex:none;overflow:auto;padding:10px;gap:10px}
+  .dp{display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:4px}
+  .dp-name{font-size:12px;color:var(--muted)}
+  fieldset{
+    margin:0;border:1px solid var(--line);border-radius:5px;padding:8px 10px 10px;
+    display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#fbfdff,#f1f6fe);
+  }
+  legend{padding:0 4px;color:var(--blue-dark);font-weight:bold;font-size:13px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;gap:8px}
+  .row .v{font-weight:bold;font-variant-numeric:tabular-nums}
+  .big{font-size:26px;font-weight:bold;color:var(--blue-dark);font-variant-numeric:tabular-nums;line-height:1.1}
+  .sub{font-size:12px;color:var(--muted)}
+  .xpbar{
+    height:16px;border:1px solid #6d8fbf;border-radius:3px;background:var(--white);padding:1px;overflow:hidden;
+  }
+  .xpbar i{
+    display:block;height:100%;width:0;transition:width .4s ease;
+    background:repeating-linear-gradient(90deg,
+      #2fa31a 0 8px,transparent 8px 10px),
+      linear-gradient(180deg,#b8eea3,#3fae2a 50%,#2c8b1b);
+    background-blend-mode:normal;
+    -webkit-mask:repeating-linear-gradient(90deg,#000 0 8px,transparent 8px 10px);
+            mask:repeating-linear-gradient(90deg,#000 0 8px,transparent 8px 10px);
+  }
+  .xpbar.warn i{background:linear-gradient(180deg,#ffe3a3,#e8a01c 50%,#b97b0a)}
+  .xpbar.danger i{background:linear-gradient(180deg,#ffbcae,#d6402a 50%,#9b2513)}
+  .split{display:flex;height:10px;border-radius:3px;overflow:hidden;border:1px solid #6d8fbf}
+  .split .in{background:var(--blue)}
+  .split .out{background:var(--green)}
+  .legend{display:flex;gap:12px;font-size:12px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:4px}
+  .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+  .chart{display:flex;align-items:flex-end;gap:3px;height:70px;border-bottom:1px solid var(--line);padding-top:4px}
+  .chart div{flex:1;min-width:4px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,#7fb0f5,var(--blue));transition:height .3s}
+  .chart div.me{background:linear-gradient(180deg,#a9dd98,var(--green))}
+  select{width:100%;padding:4px;border:1px solid var(--line);border-radius:3px;font-family:inherit;font-size:13px;background:var(--white)}
+
+  /* Toast */
+  .toast{
+    position:fixed;right:20px;bottom:20px;width:230px;
+    border:1px solid var(--blue-dark);border-radius:6px 6px 2px 2px;overflow:hidden;
+    background:linear-gradient(180deg,#ffffff,#dbe8fa);
+    box-shadow:0 6px 20px rgba(23,63,138,.3);
+    transform:translateY(140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);z-index:10
+  }
+  .toast.show{transform:translateY(0)}
+  .toast header{font-size:11px;color:var(--white);padding:3px 8px;background:linear-gradient(180deg,#5b9bf5,#2a62c9)}
+  .toast .tb{display:flex;gap:10px;align-items:center;padding:10px;font-size:13px}
+
+  @media (max-width:900px){
+    .contacts{display:none}
+  }
+  @media (max-width:640px){
+    body{padding:0}
+    .window{height:auto;min-height:100vh;border-radius:0}
+    .body{flex-direction:column}
+    .convo{min-height:520px}
+    .stats{width:auto}
+    .menubar{overflow-x:auto}
+    .dp{display:none}
+    .toolbar .tbtn span{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .window.shake{animation:none}
+    .toast{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="window" id="win">
+  <div class="titlebar">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="9" cy="7" r="4" fill="#7ed957"/><path d="M2 20c0-4 3-7 7-7s7 3 7 7z" fill="#3fae2a"/>
+      <circle cx="16" cy="8" r="3.4" fill="#8cc4ff"/><path d="M11 20c.3-3.6 2.4-6 5-6s5 2.4 5 6z" fill="#2f86e8"/>
+    </svg>
+    <h1 id="winTitle">Asistente IA - Conversación</h1>
+    <div class="winbtns" aria-hidden="true">
+      <span class="winbtn">_</span><span class="winbtn">□</span><span class="winbtn close">×</span>
+    </div>
+  </div>
+  <nav class="menubar" aria-label="Menú">
+    <span>Archivo</span><span>Editar</span><span>Acciones</span><span>Herramientas</span><span>Ayuda</span>
+  </nav>
+
+  <div class="body">
+    <aside class="panel contacts" aria-label="Contactos y conversaciones">
+      <div class="me">
+        <div class="avatar av-sm"><div class="pic" style="background:linear-gradient(135deg,#f3a35c,#d9662b)">TÚ</div></div>
+        <div class="me-info">
+          <span class="me-name">Tú <span class="me-status">(Disponible)</span></span>
+          <input class="me-pm" aria-label="Mensaje personal" value="&lt;Escribe un mensaje personal&gt;" />
+        </div>
+      </div>
+      <div class="search"><input id="search" type="search" placeholder="Buscar contactos..." aria-label="Buscar conversaciones" /></div>
+      <div class="group" id="groupLabel">Conversaciones (0)</div>
+      <ul class="clist" id="clist"></ul>
+      <button class="xpbtn newconv" id="newConv">Nueva conversación</button>
+    </aside>
+
+    <main class="panel convo">
+      <div class="to">
+        <span>Para:</span><b id="toName">Asistente IA</b><span class="email" id="toEmail">&lt;asistente@ia.live&gt;</span>
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="Acciones de conversación">
+        <button class="tbtn" id="nudgeBtn" title="Enviar un zumbido">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#c9401f" stroke-width="2" aria-hidden="true"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg>
+          <span>Zumbido</span>
+        </button>
+        <button class="tbtn" id="clearBtn" title="Borrar historial">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2a62c9" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+          <span>Borrar</span>
+        </button>
+        <button class="tbtn" id="exportBtn" title="Copiar historial">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2a62c9" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>
+          <span>Copiar</span>
+        </button>
+      </div>
+
+      <div class="history" id="history" role="log" aria-live="polite" aria-label="Historial de mensajes"></div>
+
+      <div class="compose">
+        <div class="fmtbar">
+          <button class="fbtn" type="button" title="Fuente" aria-label="Fuente"><b style="font-family:serif">A</b></button>
+          <button class="fbtn" type="button" id="nudgeMini" title="Enviar un zumbido">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#c9401f" stroke-width="2" aria-hidden="true"><path d="M4 12h3l2-6 4 12 2-6h5"/></svg>Zumbido
+          </button>
+          <span class="estimate" id="estimate">≈ 0 tokens</span>
+        </div>
+        <div class="inputrow">
+          <label for="input" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Escribe un mensaje</label>
+          <textarea id="input" placeholder="Escribe un mensaje..."></textarea>
+          <div class="send">
+            <button class="xpbtn" id="sendBtn">Enviar</button>
+          </div>
+        </div>
+        <div class="statusbar" id="status">Último mensaje recibido hoy.</div>
+      </div>
+    </main>
+
+    <aside class="panel stats" aria-label="Estadísticas de consumo de tokens">
+      <div class="dp">
+        <div class="avatar av-lg" id="botAvatar"><div class="pic" id="botPic">IA</div></div>
+        <span class="dp-name" id="dpName">Asistente IA</span>
+      </div>
+
+      <fieldset>
+        <legend>Esta conversación</legend>
+        <div>
+          <div class="big" id="convTotal">0</div>
+          <div class="sub">tokens consumidos</div>
+        </div>
+        <div class="split" aria-hidden="true"><div class="in" id="splitIn" style="width:50%"></div><div class="out" id="splitOut" style="width:50%"></div></div>
+        <div class="legend">
+          <span><i style="background:var(--blue)"></i>Entrada <b id="inTok">0</b></span>
+          <span><i style="background:var(--green)"></i>Salida <b id="outTok">0</b></span>
+        </div>
+        <div class="row"><span>Coste estimado</span><span class="v" id="cost">$0.0000</span></div>
+        <div class="row"><span>Mensajes</span><span class="v" id="msgCount">0</span></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ventana de contexto</legend>
+        <div class="xpbar" id="ctxBar" role="progressbar" aria-label="Uso de la ventana de contexto" aria-valuemin="0" aria-valuemax="100"><i id="ctxFill"></i></div>
+        <div class="row"><span class="sub" id="ctxText">0 / 0</span><span class="v" id="ctxPct">0%</span></div>
+        <label class="sub" for="model">Modelo</label>
+        <select id="model"></select>
+      </fieldset>
+
+      <fieldset>
+        <legend>Tokens por mensaje</legend>
+        <div class="chart" id="chart" aria-hidden="true"></div>
+        <div class="legend">
+          <span><i style="background:var(--green)"></i>Tú</span>
+          <span><i style="background:var(--blue)"></i>Asistente</span>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Hoy (todas)</legend>
+        <div class="xpbar" id="dayBar" role="progressbar" aria-label="Presupuesto diario usado" aria-valuemin="0" aria-valuemax="100"><i id="dayFill"></i></div>
+        <div class="row"><span class="sub" id="dayText">0 / 200.000</span><span class="v" id="dayPct">0%</span></div>
+        <div class="row"><span>Coste total</span><span class="v" id="dayCost">$0.00</span></div>
+      </fieldset>
+    </aside>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <header>Messenger</header>
+  <div class="tb">
+    <div class="avatar av-sm" id="toastAv"><div class="pic" id="toastPic">IA</div></div>
+    <span id="toastText"><b>Asistente IA</b> acaba de iniciar sesión.</span>
+  </div>
+</div>
+
+<script>
+const MODELS = [
+  {id:"gpt-5-mini", ctx:128000, inP:0.25, outP:2.0},
+  {id:"claude-sonnet-4.5", ctx:200000, inP:3.0, outP:15.0},
+  {id:"gemini-2.5-flash", ctx:1000000, inP:0.3, outP:2.5},
+];
+const DAY_BUDGET = 200000;
+const est = t => Math.max(1, Math.ceil(t.trim().length / 3.8));
+const fmt = n => n.toLocaleString("es-ES");
+const now = () => new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+
+function botMsg(text, ctx){ return {from:"bot", text, tokens:est(text), inTok:ctx, time:"10:0"+Math.floor(Math.random()*9)} }
+function meMsg(text){ return {from:"me", text, tokens:est(text), time:"10:0"+Math.floor(Math.random()*9)} }
+
+function seed(list){
+  const out=[]; let ctx=0;
+  list.forEach(([who,text])=>{
+    if(who==="me"){ const m=meMsg(text); ctx+=m.tokens; out.push(m); }
+    else { const m=botMsg(text, ctx+420); ctx+=m.tokens; out.push(m); }
+  });
+  return out;
+}
+
+const convos = [
+  {id:1,name:"Asistente IA",email:"asistente@ia.live",status:"online",color:"linear-gradient(135deg,#5aa4f7,#1f57c2)",initials:"IA",model:0,
+   messages:seed([
+    ["me","Hola! Puedes explicarme qué es un token?"],
+    ["bot","Claro. Un token es un fragmento de texto que el modelo procesa: puede ser una palabra completa, parte de una palabra o un signo de puntuación. En español, como referencia, 100 tokens equivalen aproximadamente a 75 palabras."],
+    ["me","Y por qué se cobra por tokens de entrada y de salida por separado?"],
+    ["bot","Porque generar texto (salida) es más costoso que leerlo (entrada). Cada vez que me envías un mensaje, leo todo el historial de la conversación como entrada, y luego genero mi respuesta como salida. Por eso las conversaciones largas consumen cada vez más tokens de entrada."],
+   ])},
+  {id:2,name:"Revisor de código",email:"code@ia.live",status:"busy",color:"linear-gradient(135deg,#8e7cf0,#4b3bb8)",initials:"RC",model:1,
+   messages:seed([
+    ["me","Revisa esta función: const sum = (a,b) => a+b"],
+    ["bot","La función es correcta y concisa. Si quieres más robustez, podrías tiparla en TypeScript: const sum = (a: number, b: number): number => a + b. Así evitas concatenaciones accidentales de strings."],
+   ])},
+  {id:3,name:"Traductor",email:"traduce@ia.live",status:"away",color:"linear-gradient(135deg,#4fc7b0,#1c8a76)",initials:"TR",model:2,
+   messages:seed([
+    ["me","Traduce al inglés: me encanta este chat"],
+    ["bot","I love this chat."],
+   ])},
+  {id:4,name:"Redactor creativo",email:"ideas@ia.live",status:"online",color:"linear-gradient(135deg,#f58aa8,#c23a63)",initials:"RD",model:0,
+   messages:seed([
+    ["me","Dame un eslogan para una cafetería retro"],
+    ["bot","\"Café como antes, conversación como siempre.\""],
+   ])},
+];
+let activeId = 1;
+const active = () => convos.find(c=>c.id===activeId);
+
+const REPLIES = [
+  "Buena pregunta. Te lo resumo en tres puntos: primero, define bien el objetivo; segundo, reduce el contexto a lo esencial; tercero, revisa el resultado antes de iterar. Así ahorras tokens y obtienes respuestas más precisas.",
+  "Entendido. Si quieres reducir el consumo, intenta enviar mensajes más concretos y empezar una conversación nueva cuando cambies de tema: el historial completo se vuelve a enviar como entrada cada vez.",
+  "Claro que sí.",
+  "Aquí tienes una idea: agrupa tus preguntas relacionadas en un solo mensaje. Cada respuesta tiene un coste fijo de contexto, así que menos turnos suele significar menos tokens totales.",
+  "Interesante. Déjame pensarlo un momento... Creo que la mejor opción es la segunda, porque escala mejor y es más fácil de mantener a largo plazo.",
+  "Jaja, me has hecho gracia. Cuéntame más.",
+];
+
+const $ = id => document.getElementById(id);
+const history=$("history"), input=$("input"), win=$("win");
+
+function totals(c){
+  let inT=0,outT=0,ctx=0;
+  c.messages.forEach(m=>{
+    if(m.from==="me"||m.from==="bot") ctx+=m.tokens;
+    if(m.from==="bot"){ inT+=m.inTok; outT+=m.tokens; }
+  });
+  const M=MODELS[c.model];
+  const cost=(inT*M.inP+outT*M.outP)/1e6;
+  return {inT,outT,ctx,total:inT+outT,cost};
+}
+
+function renderContacts(){
+  const q=$("search").value.toLowerCase();
+  const list=$("clist"); list.innerHTML="";
+  const shown=convos.filter(c=>c.name.toLowerCase().includes(q));
+  $("groupLabel").textContent=`Conversaciones (${shown.length})`;
+  shown.forEach(c=>{
+    const li=document.createElement("li");
+    const b=document.createElement("button");
+    b.className="citem"; b.setAttribute("aria-current", c.id===activeId);
+    const last=[...c.messages].reverse().find(m=>m.from!=="sys");
+    b.innerHTML=`<span class="dot ${c.status==="online"?"":c.status}" aria-hidden="true"></span>
+      <span class="cmeta"><span class="cname"></span><span class="cpm"></span></span>
+      <span class="ctok">${fmt(totals(c).total)}</span>`;
+    b.querySelector(".cname").textContent=c.name;
+    b.querySelector(".cpm").textContent=last?last.text:"Sin mensajes";
+    b.onclick=()=>{activeId=c.id; renderAll();};
+    li.appendChild(b); list.appendChild(li);
+  });
+}
+
+function renderHistory(){
+  const c=active(); history.innerHTML="";
+  if(!c.messages.length){
+    const s=document.createElement("div"); s.className="sys";
+    s.textContent="No hay mensajes todavía. Escribe algo para empezar."; history.appendChild(s);
+  }
+  c.messages.forEach(m=>{
+    if(m.from==="sys"){
+      const s=document.createElement("div"); s.className="sys"+(m.nudge?" nudge":"");
+      s.textContent=m.text; history.appendChild(s); return;
+    }
+    const d=document.createElement("div"); d.className="msg "+m.from;
+    const tk = m.from==="bot" ? `${fmt(m.inTok)} in · ${fmt(m.tokens)} out` : `${fmt(m.tokens)} tk`;
+    d.innerHTML=`<div class="says"><span><b></b> dice (${m.time}):</span><span class="tk">${tk}</span></div><div class="text"></div>`;
+    d.querySelector("b").textContent = m.from==="me" ? "Tú" : c.name;
+    d.querySelector(".text").textContent=m.text;
+    history.appendChild(d);
+  });
+  history.scrollTop=history.scrollHeight;
+}
+
+function setBar(barId, fillId, pct){
+  const bar=$(barId); $(fillId).style.width=Math.min(100,pct)+"%";
+  bar.setAttribute("aria-valuenow",Math.round(pct));
+  bar.classList.toggle("warn",pct>=60&&pct<85); bar.classList.toggle("danger",pct>=85);
+}
+
+function renderStats(){
+  const c=active(), t=totals(c), M=MODELS[c.model];
+  $("convTotal").textContent=fmt(t.total);
+  $("inTok").textContent=fmt(t.inT); $("outTok").textContent=fmt(t.outT);
+  const sum=t.inT+t.outT||1;
+  $("splitIn").style.width=(t.inT/sum*100)+"%"; $("splitOut").style.width=(t.outT/sum*100)+"%";
+  $("cost").textContent="$"+t.cost.toFixed(4);
+  $("msgCount").textContent=c.messages.filter(m=>m.from!=="sys").length;
+  const ctxPct=t.ctx/M.ctx*100;
+  setBar("ctxBar","ctxFill",Math.max(ctxPct,t.ctx?1.5:0));
+  $("ctxText").textContent=`${fmt(t.ctx)} / ${fmt(M.ctx)}`;
+  $("ctxPct").textContent=(ctxPct<1?ctxPct.toFixed(2):ctxPct.toFixed(1))+"%";
+  $("model").value=c.model;
+
+  const chart=$("chart"); chart.innerHTML="";
+  const msgs=c.messages.filter(m=>m.from!=="sys").slice(-16);
+  const max=Math.max(1,...msgs.map(m=>m.tokens));
+  msgs.forEach(m=>{const b=document.createElement("div"); if(m.from==="me")b.className="me"; b.style.height=Math.max(4,m.tokens/max*100)+"%"; b.title=`${m.tokens} tokens`; chart.appendChild(b);});
+
+  let day=0,dayCost=0; convos.forEach(x=>{const tt=totals(x); day+=tt.total; dayCost+=tt.cost;});
+  setBar("dayBar","dayFill",day/DAY_BUDGET*100);
+  $("dayText").textContent=`${fmt(day)} / ${fmt(DAY_BUDGET)}`;
+  $("dayPct").textContent=(day/DAY_BUDGET*100).toFixed(1)+"%";
+  $("dayCost").textContent="$"+dayCost.toFixed(4);
+}
+
+function renderHeader(){
+  const c=active();
+  $("toName").textContent=c.name; $("toEmail").textContent=`<${c.email}>`;
+  $("winTitle").textContent=`${c.name} - Conversación`;
+  $("dpName").textContent=c.name;
+  $("botPic").textContent=c.initials; $("botPic").style.background=c.color;
+  $("botAvatar").className="avatar av-lg "+(c.status==="online"?"":c.status);
+}
+
+function renderAll(){ renderHeader(); renderContacts(); renderHistory(); renderStats(); }
+
+/* Sounds */
+let actx;
+function tone(freqs, dur=.12){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    freqs.forEach((f,i)=>{
+      const o=actx.createOscillator(), g=actx.createGain(), t=actx.currentTime+i*dur;
+      o.type="sine"; o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.15,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur*1.6);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t+dur*1.7);
+    });
+  }catch(e){}
+}
+const ding=()=>tone([880,1320],.11);
+const buzz=()=>tone([180,140,180,140,180],.06);
+
+function toast(c, text){
+  $("toastPic").textContent=c.initials; $("toastPic").style.background=c.color;
+  $("toastText").innerHTML=""; const b=document.createElement("b"); b.textContent=c.name;
+  $("toastText").append(b, " "+text);
+  $("toast").classList.add("show");
+  clearTimeout(toast.t); toast.t=setTimeout(()=>$("toast").classList.remove("show"),3200);
+}
+
+let pending=false;
+function send(){
+  const text=input.value.trim(); if(!text||pending) return;
+  const c=active(); const m=meMsg(text); m.time=now(); c.messages.push(m);
+  input.value=""; updateEstimate(); renderAll();
+  pending=true;
+  $("status").innerHTML=`<span class="typing"><span class="pen" aria-hidden="true">✎</span> <span id="typer"></span> está escribiendo un mensaje...</span>`;
+  $("typer").textContent=c.name;
+  const reply=REPLIES[Math.floor(Math.random()*REPLIES.length)];
+  setTimeout(()=>{
+    const ctx=totals(c).ctx+420;
+    const r=botMsg(reply,ctx); r.time=now(); c.messages.push(r);
+    pending=false; ding();
+    $("status").textContent=`Último mensaje recibido a las ${r.time}.`;
+    if(c.id!==activeId) toast(c,"te ha enviado un mensaje.");
+    renderAll();
+  }, 1100+Math.random()*900);
+}
+
+function nudge(){
+  const c=active();
+  c.messages.push({from:"sys",nudge:true,text:"Has enviado un zumbido."});
+  win.classList.remove("shake"); void win.offsetWidth; win.classList.add("shake");
+  buzz(); renderHistory();
+}
+
+function updateEstimate(){
+  const v=input.value; $("estimate").textContent=`≈ ${v.trim()?est(v):0} tokens`;
+}
+
+$("sendBtn").onclick=send;
+$("nudgeBtn").onclick=nudge; $("nudgeMini").onclick=nudge;
+$("clearBtn").onclick=()=>{active().messages=[]; renderAll();};
+$("exportBtn").onclick=()=>{
+  const c=active();
+  const txt=c.messages.filter(m=>m.from!=="sys").map(m=>`${m.from==="me"?"Tú":c.name} dice: ${m.text}`).join("\n");
+  navigator.clipboard?.writeText(txt).then(()=>{$("status").textContent="Historial copiado al portapapeles.";},()=>{$("status").textContent="No se pudo copiar el historial.";});
+};
+$("search").oninput=renderContacts;
+input.addEventListener("input",updateEstimate);
+input.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){
+    if(e.nativeEvent?.isComposing||e.isComposing||e.keyCode===229) return;
+    e.preventDefault(); send();
+  }
+});
+MODELS.forEach((m,i)=>{const o=document.createElement("option"); o.value=i; o.textContent=m.id; $("model").appendChild(o);});
+$("model").onchange=e=>{active().model=+e.target.value; renderAll();};
+
+let n=5;
+$("newConv").onclick=()=>{
+  const colors=["linear-gradient(135deg,#f3c84a,#c48a0c)","linear-gradient(135deg,#6fc3f0,#1f7fb8)","linear-gradient(135deg,#9ad86a,#4a9422)"];
+  const c={id:n,name:`Asistente ${n}`,email:`nuevo${n}@ia.live`,status:"online",color:colors[n%3],initials:"A"+n,model:0,messages:[]};
+  n++; convos.unshift(c); activeId=c.id; renderAll(); toast(c,"acaba de iniciar sesión."); input.focus();
+};
+
+renderAll();
+setTimeout(()=>toast(active(),"acaba de iniciar sesión."),600);
+</script>
+</body>
+</html>
